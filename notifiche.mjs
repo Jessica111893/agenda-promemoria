@@ -34,10 +34,13 @@ async function leggiDati(uid) {
     // Quali notifiche vuole questa persona: sono scelte nell'app e salvate nel suo spazio personale
     let tipi = {};
     let vacanzaFino = "";
+    let prova = 0, diario = [];   // (29/11) «Mandami una prova» e diario delle notifiche inviate
     try {
         const pers = await db.doc("utenti/" + uid + "/dati/principale").get();
         if (pers.exists && typeof pers.data().notificheTipi === "string") tipi = JSON.parse(pers.data().notificheTipi) || {};
         if (pers.exists && typeof pers.data().vacanzaFino === "string") vacanzaFino = pers.data().vacanzaFino;
+        if (pers.exists && typeof pers.data().notificaProva === "number") prova = pers.data().notificaProva;
+        if (pers.exists && Array.isArray(pers.data().notificheDiario)) diario = pers.data().notificheDiario;
     } catch (e) { tipi = {}; }
     // "Solo per me": gli impegni privati dell'altra persona non arrivano
     // e nemmeno quelli della sua agenda personale ("La mia agenda"): arrivano solo i tuoi e quelli di coppia
@@ -111,7 +114,7 @@ async function leggiDati(uid) {
     // budget del mese (è un numero, non una lista) e spese: per l'avviso del budget e il riepilogo della domenica
     let budget = 0;
     try { budget = Number(JSON.parse(dati.exists ? dati.data().budget || "0" : "0")) || 0; } catch (e) { budget = 0; }
-    return { promemoria: leggi("promemoria").filter((p) => !diAltri(p)), appuntamenti, compleanni: leggi("compleanni"), messaggi, pensierini, faccendeNuove, faccendeFatte, faccende: faccendeRicorda, faccendeTutte: faccende, spese: leggi("spese"), budget, rinnovi, lettere, speseFisse: leggi("speseFisse"), buoniNuovi, buoniUsati, tipi };
+    return { promemoria: leggi("promemoria").filter((p) => !diAltri(p)), appuntamenti, compleanni: leggi("compleanni"), messaggi, pensierini, faccendeNuove, faccendeFatte, faccende: faccendeRicorda, faccendeTutte: faccende, spese: leggi("spese"), budget, rinnovi, lettere, speseFisse: leggi("speseFisse"), buoniNuovi, buoniUsati, tipi, prova, diario };
 }
 
 const adesso = oraItalia();
@@ -128,19 +131,27 @@ let inviate = 0;
 
 for (const uid of Object.keys(perUtente)) {
     const dati = await leggiDati(uid);
-    // ore di silenzio: non si manda niente, le notifiche ancora valide partono dopo
-    if (inSilenzio(dati.tipi, adesso)) { console.log("Ore di silenzio per", uid); continue; }
     const refArchivio = db.doc("utenti/" + uid + "/server/inviati");
     const arch = await refArchivio.get();
     const giaInviati = new Set(arch.exists ? arch.data().chiavi || [] : []);
 
-    const daInviare = calcolaNotifiche({ ...dati, adesso, giaInviati });
+    let daInviare = [];
+    // (29/11) «Mandami una prova» dall'app: parte subito, anche nelle ore di silenzio (se chiesta negli ultimi 15 minuti)
+    if (dati.prova && Date.now() - dati.prova < 15 * 60000 && !giaInviati.has("prova|" + dati.prova)) {
+        const alle = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date(dati.prova));
+        const sec = Math.max(1, Math.round((Date.now() - dati.prova) / 1000));
+        daInviare.push({ chiave: "prova|" + dati.prova, titolo: "🔔 Prova riuscita", corpo: "Chiesta alle " + alle + ", partita dopo " + (sec < 120 ? sec + " secondi" : Math.round(sec / 60) + " minuti") + ". Le notifiche funzionano!", tag: "prova|" + dati.prova });
+    }
+    // ore di silenzio: non si manda niente, le notifiche ancora valide partono dopo
+    if (inSilenzio(dati.tipi, adesso)) console.log("Ore di silenzio per", uid);
+    else daInviare = daInviare.concat(calcolaNotifiche({ ...dati, adesso, giaInviati }));
     if (daInviare.length === 0) continue;
+    const nuoveRighe = [];   // per il diario
 
     for (const n of daInviare) {
         // (29/11) si segna «inviata» solo se è arrivata ad almeno un telefono, o se i telefoni non esistono più:
         // con un errore passeggero (rete, server occupato) si riprova al giro dopo, invece di perderla
-        let arrivata = false, passeggero = false;
+        let arrivata = false, passeggero = false, ok = 0, ko = 0;
         for (const d of perUtente[uid]) {
             try {
                 await messaggi.send({
@@ -149,10 +160,10 @@ for (const uid of Object.keys(perUtente)) {
                     webpush: { headers: { Urgency: "high", TTL: "3600" } },
                     android: { priority: "high", ttl: 3600 * 1000 }
                 });
-                inviate++; arrivata = true;
+                inviate++; arrivata = true; ok++;
                 console.log("Inviato:", n.titolo, "-", n.corpo.replace(/\n/g, " / "));
             } catch (e) {
-                console.error("Errore invio:", e.code || e.message);
+                console.error("Errore invio:", e.code || e.message); ko++;
                 if (e.code === "messaging/registration-token-not-registered" ||
                     e.code === "messaging/invalid-registration-token") {
                     await d.ref.delete();
@@ -161,7 +172,11 @@ for (const uid of Object.keys(perUtente)) {
         }
         if (arrivata || !passeggero) giaInviati.add(n.chiave);
         else console.log("Riprovo al prossimo giro:", n.titolo);
+        if (ok || !dati.diario.concat(nuoveRighe).some((r) => r.k === n.chiave && !r.ok)) nuoveRighe.push({ q: Date.now(), k: n.chiave, t: n.titolo, c: String(n.corpo || "").split("\n")[0].slice(0, 80), ok, ko });   // un fallimento che si ripete si annota una volta
     }
+    // (29/11) diario delle ultime 30 notifiche inviate: l'app lo mostra in Impostazioni › Notifiche
+    try { await db.doc("utenti/" + uid + "/dati/principale").set({ notificheDiario: dati.diario.concat(nuoveRighe).slice(-30) }, { merge: true }); }
+    catch (e) { console.error("Diario:", e.message); }
 
     await refArchivio.set({ chiavi: Array.from(giaInviati).slice(-MAX_ARCHIVIO) });
 }

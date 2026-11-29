@@ -367,7 +367,7 @@ export function extraNotifica(n, adesso) {
         const id = tag.split("|")[2] || "";
         const cosa = encodeURIComponent(titolo.replace(/^🔔 Oggi: /, ""));
         azioni = [{ t: "✅ Fatta", u: "?fatta=" + encodeURIComponent(id) }, { t: tardi.t, u: tardi.u.replace(/testo=.*$/, "testo=" + cosa) }];
-    } else if (/^(sera|compl|facn|facf|pens)\|/.test(tag) || /Oggi hai|Domani hai|Compleanno|Anniversario/i.test(titolo)) {
+    } else if (/^(sera|compl|facn|facf|pens|prova)\|/.test(tag) || /Oggi hai|Domani hai|Compleanno|Anniversario/i.test(titolo)) {
         azioni = [];
     } else {
         azioni = [tra1, tardi];
