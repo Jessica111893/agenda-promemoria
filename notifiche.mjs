@@ -102,12 +102,16 @@ async function leggiDati(uid) {
     // lettere a tempo: arrivano a chi le riceve (chi usa l'agenda da solo riceve anche le sue)
     const lettere = leggi("lettere").filter((l) => l && (!spazio || l.daUid !== uid));
     const rinnovi = leggi("rinnovi");
+    // (29/11) buoni di coppia: regalati a te o usati (quelli che avevi regalato tu), nelle ultime 6 ore. Solo con l'agenda in due.
+    const buoni = leggi("buoni");
+    const buoniNuovi = spazio ? buoni.filter((b) => b && b.id && b.testo && b.daUid && b.daUid !== uid && !b.usato && ora - Number(b.creato || 0) < sei) : [];
+    const buoniUsati = spazio ? buoni.filter((b) => b && b.id && b.testo && b.daUid === uid && b.usato && ora - Number(b.usato) < sei) : [];
     // faccende con i giorni e "🔔 Ricordamelo": avviso la mattina del loro giorno
     const faccendeRicorda = faccende.filter((f) => f && f.ricorda && Array.isArray(f.giorni) && f.giorni.length);
     // budget del mese (è un numero, non una lista) e spese: per l'avviso del budget e il riepilogo della domenica
     let budget = 0;
     try { budget = Number(JSON.parse(dati.exists ? dati.data().budget || "0" : "0")) || 0; } catch (e) { budget = 0; }
-    return { promemoria: leggi("promemoria").filter((p) => !diAltri(p)), appuntamenti, compleanni: leggi("compleanni"), messaggi, pensierini, faccendeNuove, faccendeFatte, faccende: faccendeRicorda, faccendeTutte: faccende, spese: leggi("spese"), budget, rinnovi, lettere, speseFisse: leggi("speseFisse"), tipi };
+    return { promemoria: leggi("promemoria").filter((p) => !diAltri(p)), appuntamenti, compleanni: leggi("compleanni"), messaggi, pensierini, faccendeNuove, faccendeFatte, faccende: faccendeRicorda, faccendeTutte: faccende, spese: leggi("spese"), budget, rinnovi, lettere, speseFisse: leggi("speseFisse"), buoniNuovi, buoniUsati, tipi };
 }
 
 const adesso = oraItalia();

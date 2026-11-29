@@ -16,7 +16,7 @@ export function chiavePromemoria(p) {
     return p.data + "|" + (p.ora || "") + "|" + p.testo;
 }
 
-export function calcolaNotifiche({ promemoria = [], appuntamenti = [], compleanni = [], messaggi = [], pensierini = [], faccendeNuove = [], faccendeFatte = [], faccende = [], faccendeTutte = [], spese = [], budget = 0, rinnovi = [], lettere = [], speseFisse = [], adesso, giaInviati, tipi = {} }) {
+export function calcolaNotifiche({ promemoria = [], appuntamenti = [], compleanni = [], messaggi = [], pensierini = [], faccendeNuove = [], faccendeFatte = [], faccende = [], faccendeTutte = [], spese = [], budget = 0, rinnovi = [], lettere = [], speseFisse = [], buoniNuovi = [], buoniUsati = [], adesso, giaInviati, tipi = {} }) {
     const risultato = [];
     const acceso = (nome) => !tipi || tipi[nome] !== false;   // se non scelto, la notifica è accesa
     const d = new Date(adesso);
@@ -178,6 +178,19 @@ export function calcolaNotifiche({ promemoria = [], appuntamenti = [], compleann
         const chiave = "pens|" + b.id;
         if (giaInviati.has(chiave)) return;
         risultato.push({ chiave, titolo: "📝 " + (b.da ? "Un pensierino da " + b.da : "Un nuovo pensierino"), corpo: b.testo, tag: chiave });
+    });
+    // 6e) (29/11) Buoni di coppia: uno regalato a te, o uno dei tuoi usato dall'altra persona
+    buoniNuovi.forEach((b) => {
+        if (!acceso("buoni") || !b || !b.id || !b.testo) return;
+        const chiave = "buon|" + b.id;
+        if (giaInviati.has(chiave)) return;
+        risultato.push({ chiave, titolo: "🎟️ " + (b.da ? b.da + " ti ha regalato un buono" : "Hai ricevuto un buono"), corpo: b.testo, tag: chiave });
+    });
+    buoniUsati.forEach((b) => {
+        if (!acceso("buoni") || !b || !b.id || !b.testo) return;
+        const chiave = "buou|" + b.id;
+        if (giaInviati.has(chiave)) return;
+        risultato.push({ chiave, titolo: "🎟️ Il tuo buono è stato usato", corpo: b.testo + " 💕", tag: chiave });
     });
     // 6c) Faccende di casa: una nuova aggiunta dall'altra persona, o una segnata come fatta
     faccendeNuove.forEach((f) => {
@@ -343,6 +356,8 @@ export function extraNotifica(n, adesso) {
         azioni = [{ t: "✅ Fatto", u: "?fatto=" + encodeURIComponent(cosa) + "&giorno=" + giorno }, tra1];
     } else if (/^sett\|/.test(tag)) {
         azioni = [{ t: "📊 Apri il riepilogo", u: "" }];
+    } else if (/^buo[nu]\|/.test(tag)) {
+        azioni = [{ t: "🎟️ Vedi i buoni", u: "?vai=noi" }]; apri = "?vai=noi";
     } else if (/^fissa\|/.test(tag)) {
         azioni = [{ t: "💶 Apri le spese", u: "?vai=spese" }]; apri = "?vai=spese";
     } else if (/^bud(80|100)\|/.test(tag)) {
