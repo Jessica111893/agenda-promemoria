@@ -107,7 +107,7 @@ async function leggiDati(uid) {
     // budget del mese (è un numero, non una lista) e spese: per l'avviso del budget e il riepilogo della domenica
     let budget = 0;
     try { budget = Number(JSON.parse(dati.exists ? dati.data().budget || "0" : "0")) || 0; } catch (e) { budget = 0; }
-    return { promemoria: leggi("promemoria").filter((p) => !diAltri(p)), appuntamenti, compleanni: leggi("compleanni"), messaggi, pensierini, faccendeNuove, faccendeFatte, faccende: faccendeRicorda, faccendeTutte: faccende, spese: leggi("spese"), budget, rinnovi, lettere, tipi };
+    return { promemoria: leggi("promemoria").filter((p) => !diAltri(p)), appuntamenti, compleanni: leggi("compleanni"), messaggi, pensierini, faccendeNuove, faccendeFatte, faccende: faccendeRicorda, faccendeTutte: faccende, spese: leggi("spese"), budget, rinnovi, lettere, speseFisse: leggi("speseFisse"), tipi };
 }
 
 const adesso = oraItalia();
@@ -134,6 +134,9 @@ for (const uid of Object.keys(perUtente)) {
     if (daInviare.length === 0) continue;
 
     for (const n of daInviare) {
+        // (29/11) si segna «inviata» solo se è arrivata ad almeno un telefono, o se i telefoni non esistono più:
+        // con un errore passeggero (rete, server occupato) si riprova al giro dopo, invece di perderla
+        let arrivata = false, passeggero = false;
         for (const d of perUtente[uid]) {
             try {
                 await messaggi.send({
@@ -142,17 +145,18 @@ for (const uid of Object.keys(perUtente)) {
                     webpush: { headers: { Urgency: "high", TTL: "3600" } },
                     android: { priority: "high", ttl: 3600 * 1000 }
                 });
-                inviate++;
+                inviate++; arrivata = true;
                 console.log("Inviato:", n.titolo, "-", n.corpo.replace(/\n/g, " / "));
             } catch (e) {
                 console.error("Errore invio:", e.code || e.message);
                 if (e.code === "messaging/registration-token-not-registered" ||
                     e.code === "messaging/invalid-registration-token") {
                     await d.ref.delete();
-                }
+                } else passeggero = true;
             }
         }
-        giaInviati.add(n.chiave);
+        if (arrivata || !passeggero) giaInviati.add(n.chiave);
+        else console.log("Riprovo al prossimo giro:", n.titolo);
     }
 
     await refArchivio.set({ chiavi: Array.from(giaInviati).slice(-MAX_ARCHIVIO) });

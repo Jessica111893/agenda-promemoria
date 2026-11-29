@@ -16,7 +16,7 @@ export function chiavePromemoria(p) {
     return p.data + "|" + (p.ora || "") + "|" + p.testo;
 }
 
-export function calcolaNotifiche({ promemoria = [], appuntamenti = [], compleanni = [], messaggi = [], pensierini = [], faccendeNuove = [], faccendeFatte = [], faccende = [], faccendeTutte = [], spese = [], budget = 0, rinnovi = [], lettere = [], adesso, giaInviati, tipi = {} }) {
+export function calcolaNotifiche({ promemoria = [], appuntamenti = [], compleanni = [], messaggi = [], pensierini = [], faccendeNuove = [], faccendeFatte = [], faccende = [], faccendeTutte = [], spese = [], budget = 0, rinnovi = [], lettere = [], speseFisse = [], adesso, giaInviati, tipi = {} }) {
     const risultato = [];
     const acceso = (nome) => !tipi || tipi[nome] !== false;   // se non scelto, la notifica è accesa
     const d = new Date(adesso);
@@ -90,7 +90,9 @@ export function calcolaNotifiche({ promemoria = [], appuntamenti = [], compleann
         const chiave = (minuti === MINUTI_PRIMA ? "app1h|" : "app" + minuti + "|") + a.data + "|" + a.ora + "|" + a.titolo;
         if (giaInviati.has(chiave)) return;
         const mancano = (quando(a.data, a.ora) - adesso) / 60000;   // minuti all'appuntamento
-        const dentro = minuti === MINUTI_PRIMA ? (mancano > 0 && mancano <= minuti) : (mancano <= minuti && mancano > -15);
+        // (29/11) i giri di GitHub possono arrivare in ritardo: l'avviso parte anche se si è già dentro l'ora,
+        // e fino a 15 minuti dopo l'inizio («Adesso»), invece di perdersi
+        const dentro = mancano <= minuti && mancano > -15;
         if (dentro) {
             const tra = mancano <= 0 ? "Adesso" : mancano >= 55 ? "Tra 1 ora" : "Tra " + Math.max(1, Math.round(mancano)) + " minuti";
             risultato.push({ chiave, titolo: "📅 " + tra, corpo: a.ora + " · " + a.titolo + (a.luogo ? "\n📍 " + a.luogo : ""), tag: chiave });
@@ -279,6 +281,22 @@ export function calcolaNotifiche({ promemoria = [], appuntamenti = [], compleann
             if (!giaInviati.has(chiave)) risultato.push({ chiave, titolo: "💶 Budget del mese all'" + Math.floor(tot / budgetN * 100) + "%", corpo, tag: chiave });
         }
     }
+    // 11) (29/11) Spese fisse: la sera prima alle 20, se nel mese non è già segnata
+    if (acceso("fisse")) {
+        const alle = Date.parse(oggi + "T" + p2(ORA_SERA) + ":00:00Z");
+        if (adesso >= alle && adesso < alle + FINESTRA_MATTINA_ORE * 3600 * 1000) {
+            const dd = new Date(Date.parse(oggi + "T12:00:00Z") + 86400000);
+            const domani = dd.getUTCFullYear() + "-" + p2(dd.getUTCMonth() + 1) + "-" + p2(dd.getUTCDate()), meseD = domani.slice(0, 7);
+            speseFisse.forEach((f) => {
+                if (!f || !f.id || !f.descrizione) return;
+                if (Math.min(28, Math.max(1, Number(f.giorno) || 1)) !== dd.getUTCDate()) return;
+                if (spese.some((x) => x && x.fissa === f.id && String(x.data).slice(0, 7) === meseD)) return;
+                const chiave = "fissa|" + domani + "|" + f.id;
+                if (giaInviati.has(chiave)) return;
+                risultato.push({ chiave, titolo: "🔁 Domani esce", corpo: f.descrizione + (Number(f.importo) ? " · " + euro(f.importo) : ""), tag: chiave });
+            });
+        }
+    }
     return risultato;
 }
 
@@ -325,6 +343,8 @@ export function extraNotifica(n, adesso) {
         azioni = [{ t: "✅ Fatto", u: "?fatto=" + encodeURIComponent(cosa) + "&giorno=" + giorno }, tra1];
     } else if (/^sett\|/.test(tag)) {
         azioni = [{ t: "📊 Apri il riepilogo", u: "" }];
+    } else if (/^fissa\|/.test(tag)) {
+        azioni = [{ t: "💶 Apri le spese", u: "?vai=spese" }]; apri = "?vai=spese";
     } else if (/^bud(80|100)\|/.test(tag)) {
         azioni = [{ t: "💶 Apri le spese", u: "?vai=spese" }]; apri = "?vai=spese";
     } else if (/^facr\|/.test(tag)) {
