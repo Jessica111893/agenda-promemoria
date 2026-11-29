@@ -34,13 +34,14 @@ async function leggiDati(uid) {
     // Quali notifiche vuole questa persona: sono scelte nell'app e salvate nel suo spazio personale
     let tipi = {};
     let vacanzaFino = "";
-    let prova = 0, diario = [];   // (29/11) «Mandami una prova» e diario delle notifiche inviate
+    let prova = 0, diario = [], telefoniPrima = "";   // (29/11) «Mandami una prova» e diario delle notifiche inviate
     try {
         const pers = await db.doc("utenti/" + uid + "/dati/principale").get();
         if (pers.exists && typeof pers.data().notificheTipi === "string") tipi = JSON.parse(pers.data().notificheTipi) || {};
         if (pers.exists && typeof pers.data().vacanzaFino === "string") vacanzaFino = pers.data().vacanzaFino;
         if (pers.exists && typeof pers.data().notificaProva === "number") prova = pers.data().notificaProva;
         if (pers.exists && Array.isArray(pers.data().notificheDiario)) diario = pers.data().notificheDiario;
+        if (pers.exists && typeof pers.data().notificheTelefoni === "string") telefoniPrima = pers.data().notificheTelefoni;
     } catch (e) { tipi = {}; }
     // "Solo per me": gli impegni privati dell'altra persona non arrivano
     // e nemmeno quelli della sua agenda personale ("La mia agenda"): arrivano solo i tuoi e quelli di coppia
@@ -114,7 +115,7 @@ async function leggiDati(uid) {
     // budget del mese (è un numero, non una lista) e spese: per l'avviso del budget e il riepilogo della domenica
     let budget = 0;
     try { budget = Number(JSON.parse(dati.exists ? dati.data().budget || "0" : "0")) || 0; } catch (e) { budget = 0; }
-    return { promemoria: leggi("promemoria").filter((p) => !diAltri(p)), appuntamenti, compleanni: leggi("compleanni"), messaggi, pensierini, faccendeNuove, faccendeFatte, faccende: faccendeRicorda, faccendeTutte: faccende, spese: leggi("spese"), budget, rinnovi, lettere, speseFisse: leggi("speseFisse"), buoniNuovi, buoniUsati, tipi, prova, diario };
+    return { promemoria: leggi("promemoria").filter((p) => !diAltri(p)), appuntamenti, compleanni: leggi("compleanni"), messaggi, pensierini, faccendeNuove, faccendeFatte, faccende: faccendeRicorda, faccendeTutte: faccende, spese: leggi("spese"), budget, rinnovi, lettere, speseFisse: leggi("speseFisse"), buoniNuovi, buoniUsati, tipi, prova, diario, telefoniPrima };
 }
 
 const adesso = oraItalia();
@@ -129,8 +130,29 @@ dispositivi.forEach((d) => {
 
 let inviate = 0;
 
+// (29/11) i telefoni che ricevono le notifiche, tuoi e dell'altra persona: l'app mostra da quanto non si fanno vivi
+const spazioDi = {};
+for (const uid of Object.keys(perUtente)) {
+    try { const s = await db.doc("utenti/" + uid + "/dati/impostazioni").get(); spazioDi[uid] = s.exists ? s.data().spazio || "" : ""; } catch (e) { spazioDi[uid] = ""; }
+}
+function tipoTelefono(x) {
+    if (x.tipo === "app") return "App Android";
+    const ua = String(x.dispositivo || "");
+    return /iPhone|iPad/.test(ua) ? "iPhone" : /Android/.test(ua) ? "Chrome sul telefono" : /Windows|Macintosh|Linux|CrOS/.test(ua) ? "Computer" : "Browser";
+}
+function telefoniDi(uid) {
+    const chi = Object.keys(perUtente).filter((u) => u === uid || (spazioDi[uid] && spazioDi[u] === spazioDi[uid]));
+    const l = [];
+    chi.forEach((u) => perUtente[u].forEach((d) => { const x = d.data() || {}; l.push({ a: u === uid ? 0 : 1, t: tipoTelefono(x), u: Math.floor(Number(x.aggiornato || 0) / 3600000) * 3600000 }); }));
+    return JSON.stringify(l.sort((p, q) => p.a - q.a || q.u - p.u));
+}
+
 for (const uid of Object.keys(perUtente)) {
     const dati = await leggiDati(uid);
+    const telefoni = telefoniDi(uid);
+    if (telefoni !== dati.telefoniPrima) {
+        try { await db.doc("utenti/" + uid + "/dati/principale").set({ notificheTelefoni: telefoni }, { merge: true }); } catch (e) { console.error("Telefoni:", e.message); }
+    }
     const refArchivio = db.doc("utenti/" + uid + "/server/inviati");
     const arch = await refArchivio.get();
     const giaInviati = new Set(arch.exists ? arch.data().chiavi || [] : []);
