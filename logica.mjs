@@ -298,7 +298,7 @@ export function calcolaNotifiche({ promemoria = [], appuntamenti = [], compleann
     if (acceso("raccolta") && raccolta && raccolta.sere) {
         const alle = Date.parse(oggi + "T20:00:00Z");
         const l = raccolta.sere[String(d.getUTCDay() || 7)] || [];
-        const NOMI = { plastica: "plastica 🟡", carta: "carta 🔵", vetro: "vetro 🟢", umido: "umido 🟤", secco: "indifferenziato ⚫" };
+        const NOMI = { plastica: "plastica ⚪", carta: "carta 🟡", vetro: "vetro 🟢", umido: "umido 🟤", secco: "indifferenziato ⚫" };
         const cosa = ["plastica", "carta", "vetro", "umido", "secco"].filter((k) => l.indexOf(k) >= 0).map((k) => NOMI[k]);
         const chiave = "racc|" + oggi;
         if (cosa.length && adesso >= alle && adesso < alle + 4 * 3600 * 1000 && !(raccolta.fatte || {})[oggi] && !giaInviati.has(chiave)) {
