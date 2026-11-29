@@ -16,7 +16,7 @@ export function chiavePromemoria(p) {
     return p.data + "|" + (p.ora || "") + "|" + p.testo;
 }
 
-export function calcolaNotifiche({ promemoria = [], appuntamenti = [], compleanni = [], messaggi = [], pensierini = [], faccendeNuove = [], faccendeFatte = [], faccende = [], faccendeTutte = [], spese = [], budget = 0, rinnovi = [], lettere = [], speseFisse = [], buoniNuovi = [], buoniUsati = [], adesso, giaInviati, tipi = {} }) {
+export function calcolaNotifiche({ promemoria = [], appuntamenti = [], compleanni = [], messaggi = [], pensierini = [], faccendeNuove = [], faccendeFatte = [], faccende = [], faccendeTutte = [], spese = [], budget = 0, rinnovi = [], lettere = [], speseFisse = [], buoniNuovi = [], buoniUsati = [], raccolta = {}, adesso, giaInviati, tipi = {} }) {
     const risultato = [];
     const acceso = (nome) => !tipi || tipi[nome] !== false;   // se non scelto, la notifica è accesa
     const d = new Date(adesso);
@@ -294,6 +294,17 @@ export function calcolaNotifiche({ promemoria = [], appuntamenti = [], compleann
             if (!giaInviati.has(chiave)) risultato.push({ chiave, titolo: "💶 Budget del mese all'" + Math.floor(tot / budgetN * 100) + "%", corpo, tag: chiave });
         }
     }
+    // 12) (29/11) Raccolta differenziata: alle 20 della sera in cui va fuori, se nessuno l'ha già segnata fatta
+    if (acceso("raccolta") && raccolta && raccolta.sere) {
+        const alle = Date.parse(oggi + "T20:00:00Z");
+        const l = raccolta.sere[String(d.getUTCDay() || 7)] || [];
+        const NOMI = { plastica: "plastica 🟡", carta: "carta 🔵", vetro: "vetro 🟢", umido: "umido 🟤", secco: "indifferenziato ⚫" };
+        const cosa = ["plastica", "carta", "vetro", "umido", "secco"].filter((k) => l.indexOf(k) >= 0).map((k) => NOMI[k]);
+        const chiave = "racc|" + oggi;
+        if (cosa.length && adesso >= alle && adesso < alle + 4 * 3600 * 1000 && !(raccolta.fatte || {})[oggi] && !giaInviati.has(chiave)) {
+            risultato.push({ chiave, titolo: "🗑️ Stasera fuori: " + cosa.join(" e "), corpo: "Tocca «Fatto» quando l'avete portata fuori", tag: chiave });
+        }
+    }
     // 11) (29/11) Spese fisse: la sera prima alle 20, se nel mese non è già segnata
     if (acceso("fisse")) {
         const alle = Date.parse(oggi + "T" + p2(ORA_SERA) + ":00:00Z");
@@ -356,6 +367,8 @@ export function extraNotifica(n, adesso) {
         azioni = [{ t: "✅ Fatto", u: "?fatto=" + encodeURIComponent(cosa) + "&giorno=" + giorno }, tra1];
     } else if (/^sett\|/.test(tag)) {
         azioni = [{ t: "📊 Apri il riepilogo", u: "" }];
+    } else if (/^racc\|/.test(tag)) {
+        azioni = [{ t: "✅ Fatto", u: "?fatta=raccolta" }]; apri = "?vai=noi";
     } else if (/^buo[nu]\|/.test(tag)) {
         azioni = [{ t: "🎟️ Vedi i buoni", u: "?vai=noi" }]; apri = "?vai=noi";
     } else if (/^fissa\|/.test(tag)) {
