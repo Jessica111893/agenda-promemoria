@@ -5,6 +5,11 @@ on:
     - cron: "*/5 * * * *"
   workflow_dispatch:
 
+# (29/11) mai due giri insieme: se ne arriva uno mentre l'altro lavora, aspetta il suo turno
+concurrency:
+  group: promemoria
+  cancel-in-progress: false
+
 jobs:
   invia:
     runs-on: ubuntu-latest
