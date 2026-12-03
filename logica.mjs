@@ -16,7 +16,7 @@ export function chiavePromemoria(p) {
     return p.data + "|" + (p.ora || "") + "|" + p.testo;
 }
 
-export function calcolaNotifiche({ promemoria = [], appuntamenti = [], compleanni = [], messaggi = [], pensierini = [], faccendeNuove = [], faccendeFatte = [], faccende = [], faccendeTutte = [], spese = [], budget = 0, rinnovi = [], lettere = [], speseFisse = [], buoniNuovi = [], buoniUsati = [], raccolta = {}, adesso, giaInviati, tipi = {} }) {
+export function calcolaNotifiche({ promemoria = [], appuntamenti = [], compleanni = [], messaggi = [], pensierini = [], faccendeNuove = [], faccendeFatte = [], faccende = [], faccendeTutte = [], spese = [], budget = 0, rinnovi = [], lettere = [], speseFisse = [], buoniNuovi = [], buoniUsati = [], raccolta = {}, spesa = [], adesso, giaInviati, tipi = {} }) {
     const risultato = [];
     const acceso = (nome) => !tipi || tipi[nome] !== false;   // se non scelto, la notifica è accesa
     const d = new Date(adesso);
@@ -105,7 +105,7 @@ export function calcolaNotifiche({ promemoria = [], appuntamenti = [], compleann
             .filter((a) => a && a.titolo && !a.pagata && (a.tipo === "evento" && a.fine ? (a.data <= oggi && oggi <= a.fine) : a.data === oggi))
             .sort((x, y) => (x.ora || "99:99").localeCompare(y.ora || "99:99"));
         const chiaveM = "mattina|" + oggi;
-        if (acceso("mattina") && oggiApp.length > 0 && !giaInviati.has(chiaveM)) {
+        if (acceso("mattina") && !giaInviati.has(chiaveM)) {
             const righe = oggiApp.map((a) => (a.tipo === "scadenza" ? "💳 " : a.tipo === "evento" ? "🌴 " : "") + (a.ora ? a.ora + " " : "") + a.titolo);
             risultato.push({
                 chiave: chiaveM,
@@ -321,6 +321,49 @@ export function calcolaNotifiche({ promemoria = [], appuntamenti = [], compleann
             });
         }
     }
+    // 13) (3/12) Un solo riassunto la mattina: impegni, compleanni, faccende, scadenze, lettere, promemoria e spesa
+    //     insieme in una notifica, invece di tante sparse. Le chiavi unite vanno in «anche», così non ripartono da sole.
+    const chiaveM = "mattina|" + oggi;
+    const iM = risultato.findIndex((n) => n.chiave === chiaveM);
+    if (iM >= 0) {
+        const DENTRO = /^(mattina\||compl\||facr\||rinn\d+\||lett\||pmmat\|)/;
+        const ORDINE = ["mattina|", "pmmat|", "compl|", "facr|", "rinn", "lett|"], posto = (k) => ORDINE.findIndex((o) => k.indexOf(o) === 0);
+        const uniti = risultato.filter((n) => DENTRO.test(n.chiave)).sort((x, y) => posto(x.chiave) - posto(y.chiave));
+        const righe = [];
+        uniti.forEach((n) => {
+            const k = n.chiave;
+            if (k.indexOf("mattina|") === 0) String(n.corpo || "").split("\n").filter(Boolean).forEach((r) => righe.push(/^\p{Extended_Pictographic}/u.test(r) ? r : "📅 " + r));
+            else if (k.indexOf("compl|") === 0) righe.push(n.titolo.split(" ")[0] + " " + n.corpo.replace(/^Oggi: /, "").replace(/^Oggi è il compleanno di /, "Compleanno di ").replace(/, compie (\d+) anni!$/, " ($1 anni)").replace(/!$/, ""));
+            else if (k.indexOf("facr|") === 0) righe.push("🧹 " + n.titolo.replace(/^🔔 Oggi: /, ""));
+            else if (k.indexOf("rinn") === 0) righe.push("📋 " + n.corpo + " · " + n.titolo.replace(/^📋 /, "").toLowerCase());
+            else if (k.indexOf("lett|") === 0) righe.push("💌 Oggi si apre una lettera");
+            else if (k.indexOf("pmmat|") === 0) righe.push("🔔 " + n.corpo);
+        });
+        // promemoria con l'ora di oggi: solo per saperlo, la notifica vera arriva comunque all'ora giusta (vanno dopo impegni e promemoria del giorno)
+        const dopo = righe.filter((r) => !/^(📅|💳|🌴|🔔)/u.test(r) && !/^\d/.test(r));
+        const prima = righe.filter((r) => dopo.indexOf(r) < 0);
+        promemoria.filter((p) => p && p.testo && p.ora && p.data === oggi && !p.fatto && !p.notificato)
+            .sort((x, y) => x.ora.localeCompare(y.ora))
+            .forEach((p) => prima.push("🔔 " + p.ora + " " + p.testo));
+        righe.length = 0; prima.concat(dopo).forEach((r) => righe.push(r));
+        const cose = righe.length;
+        const daComprare = (Array.isArray(spesa) ? spesa : []).filter((v) => v && !v.fatto && (v.testo || v.nome)).length;
+        if (cose === 0) risultato.splice(iM, 1);   // niente in programma: nessuna notifica, come prima
+        else {
+            if (daComprare) righe.push("🛒 " + (daComprare === 1 ? "1 cosa da comprare" : daComprare + " cose da comprare"));
+            const via = new Set(uniti.map((n) => n.chiave));
+            const resto = risultato.filter((n) => !via.has(n.chiave));
+            risultato.length = 0;
+            risultato.push({
+                chiave: chiaveM,
+                titolo: "☀️ Buongiorno · " + (cose === 1 ? "oggi 1 cosa" : "oggi " + cose + " cose"),
+                corpo: righe.join("\n"),
+                tag: chiaveM,
+                anche: uniti.map((n) => n.chiave).filter((k) => k !== chiaveM)
+            });
+            resto.forEach((n) => risultato.push(n));
+        }
+    }
     return risultato;
 }
 
@@ -354,7 +397,7 @@ export function extraNotifica(n, adesso) {
     if (/^mattina\|/.test(tag)) {
         // riepilogo del mattino: silenzioso, resta finché non lo togli, quello di oggi prende il posto di quello di ieri
         azioni = [{ t: "📅 Apri l'agenda", u: "?vai=agenda" }]; apri = "?vai=agenda";
-        canale = "mattina"; silenziosa = true; sostituisci = "oggi";
+        canale = "mattina"; silenziosa = !(n.anche && n.anche.length); sostituisci = "oggi";   // (3/12) col riassunto unico (compleanni, scadenze…) suona una volta
     } else if (/^msg|Biglietto|💌/.test(tag + " " + titolo)) {
         azioni = [{ t: "💬 Rispondi", u: "?vai=chat" }]; apri = "?vai=chat";
     } else if (/^sca\d\|/.test(tag)) {

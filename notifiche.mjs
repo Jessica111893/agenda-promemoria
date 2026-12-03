@@ -118,7 +118,7 @@ async function leggiDati(uid) {
     // budget del mese (è un numero, non una lista) e spese: per l'avviso del budget e il riepilogo della domenica
     let budget = 0;
     try { budget = Number(JSON.parse(dati.exists ? dati.data().budget || "0" : "0")) || 0; } catch (e) { budget = 0; }
-    return { promemoria: leggi("promemoria").filter((p) => !diAltri(p)), appuntamenti, compleanni: leggi("compleanni"), messaggi, pensierini, faccendeNuove, faccendeFatte, faccende: faccendeRicorda, faccendeTutte: faccende, spese: leggi("spese"), budget, rinnovi, lettere, speseFisse: leggi("speseFisse"), buoniNuovi, buoniUsati, raccolta, tipi, prova, diario, telefoniPrima };
+    return { promemoria: leggi("promemoria").filter((p) => !diAltri(p)), appuntamenti, compleanni: leggi("compleanni"), messaggi, pensierini, faccendeNuove, faccendeFatte, faccende: faccendeRicorda, faccendeTutte: faccende, spese: leggi("spese"), budget, rinnovi, lettere, speseFisse: leggi("speseFisse"), buoniNuovi, buoniUsati, raccolta, spesa: leggi("spesa"), tipi, prova, diario, telefoniPrima };
 }
 
 const adesso = oraItalia();
@@ -195,7 +195,7 @@ for (const uid of Object.keys(perUtente)) {
                 } else passeggero = true;
             }
         }
-        if (arrivata || !passeggero) giaInviati.add(n.chiave);
+        if (arrivata || !passeggero) { giaInviati.add(n.chiave); (n.anche || []).forEach((k) => giaInviati.add(k)); }
         else console.log("Riprovo al prossimo giro:", n.titolo);
         if (ok || !dati.diario.concat(nuoveRighe).some((r) => r.k === n.chiave && !r.ok)) nuoveRighe.push({ q: Date.now(), k: n.chiave, t: n.titolo, c: String(n.corpo || "").split("\n")[0].slice(0, 80), ok, ko });   // un fallimento che si ripete si annota una volta
     }
