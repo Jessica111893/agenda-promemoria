@@ -16,7 +16,7 @@ export function chiavePromemoria(p) {
     return p.data + "|" + (p.ora || "") + "|" + p.testo;
 }
 
-export function calcolaNotifiche({ promemoria = [], appuntamenti = [], compleanni = [], messaggi = [], pensierini = [], faccendeNuove = [], faccendeFatte = [], faccende = [], faccendeTutte = [], spese = [], budget = 0, rinnovi = [], lettere = [], speseFisse = [], buoniNuovi = [], buoniUsati = [], raccolta = {}, spesa = [], adesso, giaInviati, tipi = {} }) {
+export function calcolaNotifiche({ promemoria = [], appuntamenti = [], compleanni = [], messaggi = [], pensierini = [], faccendeNuove = [], faccendeFatte = [], faccende = [], faccendeTutte = [], spese = [], budget = 0, rinnovi = [], lettere = [], speseFisse = [], buoniNuovi = [], buoniUsati = [], raccolta = {}, spesa = [], lavagna = [], adesso, giaInviati, tipi = {} }) {
     const risultato = [];
     const acceso = (nome) => !tipi || tipi[nome] !== false;   // se non scelto, la notifica è accesa
     const d = new Date(adesso);
@@ -178,6 +178,13 @@ export function calcolaNotifiche({ promemoria = [], appuntamenti = [], compleann
         const chiave = "pens|" + b.id;
         if (giaInviati.has(chiave)) return;
         risultato.push({ chiave, titolo: "📝 " + (b.da ? "Un pensierino da " + b.da : "Un nuovo pensierino"), corpo: b.testo, tag: chiave });
+    });
+    // 6f) (3/12) Lavagnetta: un disegno lasciato dall'altra persona
+    lavagna.forEach((d) => {
+        if (!acceso("pensierini") || !d || !d.id) return;
+        const chiave = "lav|" + d.id;
+        if (giaInviati.has(chiave)) return;
+        risultato.push({ chiave, titolo: "🖍️ " + (d.da ? d.da + " ti ha lasciato un disegno" : "Un disegno per te"), corpo: "Aprilo sulla lavagnetta in Noi", tag: chiave });
     });
     // 6e) (29/11) Buoni di coppia: uno regalato a te, o uno dei tuoi usato dall'altra persona
     buoniNuovi.forEach((b) => {
@@ -410,6 +417,8 @@ export function extraNotifica(n, adesso) {
         azioni = [{ t: "✅ Fatto", u: "?fatto=" + encodeURIComponent(cosa) + "&giorno=" + giorno }, tra1];
     } else if (/^sett\|/.test(tag)) {
         azioni = [{ t: "📊 Apri il riepilogo", u: "" }];
+    } else if (/^lav\|/.test(tag)) {
+        azioni = [{ t: "🖍️ Guarda", u: "?vai=lavagna" }]; apri = "?vai=lavagna";
     } else if (/^racc\|/.test(tag)) {
         azioni = [{ t: "✅ Fatto", u: "?fatta=raccolta" }]; apri = "?vai=noi";
     } else if (/^buo[nu]\|/.test(tag)) {

@@ -91,6 +91,7 @@ async function leggiDati(uid) {
         && !avvisati.includes(m.id) && !(m.letto || []).includes(uid));
     // pensierini lasciati dall'altra persona nelle ultime 6 ore
     const pensierini = leggi("biglietti").filter((b) => b && b.testo && b.daUid && b.daUid !== uid && ora - Number(b.quando || 0) < 6 * 3600 * 1000);
+    const lavagna = leggi("lavagna").filter((d) => d && d.id && d.daUid && d.daUid !== uid && ora - Number(d.quando || 0) < 6 * 3600 * 1000 && !(d.visto && d.visto[uid])).map((d) => ({ id: d.id, da: d.da, quando: d.quando }));   // (3/12) senza l'immagine
     // faccende di casa: nuove o appena fatte dall'altra persona (nelle ultime 6 ore)
     const sei = 6 * 3600 * 1000;
     const faccende = leggi("faccende");
@@ -118,7 +119,7 @@ async function leggiDati(uid) {
     // budget del mese (è un numero, non una lista) e spese: per l'avviso del budget e il riepilogo della domenica
     let budget = 0;
     try { budget = Number(JSON.parse(dati.exists ? dati.data().budget || "0" : "0")) || 0; } catch (e) { budget = 0; }
-    return { promemoria: leggi("promemoria").filter((p) => !diAltri(p)), appuntamenti, compleanni: leggi("compleanni"), messaggi, pensierini, faccendeNuove, faccendeFatte, faccende: faccendeRicorda, faccendeTutte: faccende, spese: leggi("spese"), budget, rinnovi, lettere, speseFisse: leggi("speseFisse"), buoniNuovi, buoniUsati, raccolta, spesa: leggi("spesa"), tipi, prova, diario, telefoniPrima };
+    return { promemoria: leggi("promemoria").filter((p) => !diAltri(p)), appuntamenti, compleanni: leggi("compleanni"), messaggi, pensierini, faccendeNuove, faccendeFatte, faccende: faccendeRicorda, faccendeTutte: faccende, spese: leggi("spese"), budget, rinnovi, lettere, speseFisse: leggi("speseFisse"), buoniNuovi, buoniUsati, raccolta, spesa: leggi("spesa"), lavagna, tipi, prova, diario, telefoniPrima };
 }
 
 const adesso = oraItalia();
