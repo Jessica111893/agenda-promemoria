@@ -63,19 +63,24 @@ export function calcolaNotifiche({ promemoria = [], appuntamenti = [], compleann
         // scadenze: la sera prima (o 3 giorni prima) alle 20:00
         if (a.tipo === "scadenza") {
             if (a.pagata) return;
-            const av = a.avviso || "giorno";
-            if (av === "no") return;
-            const prima = av === "3giorni" ? 3 : 1;
-            const alle = giorno - prima * 86400000 + ORA_SERA * 3600 * 1000;
-            const chiave = "sca" + prima + "|" + a.data + "|" + a.titolo;
-            if (adesso >= alle && adesso < alle + finestraSera && !giaInviati.has(chiave)) {
-                risultato.push({ chiave, titolo: prima === 1 ? "💳 Domani scade" : "💳 Tra 3 giorni scade", corpo: a.titolo + (a.importo ? " · " + euro(a.importo) : ""), tag: chiave });
-            }
+            // (5/12) si possono scegliere più avvisi insieme, separati da virgola (es. "3giorni,giorno")
+            String(a.avviso || "giorno").split(",").forEach((av) => {
+                if (av === "no" || !av) return;
+                const prima = av === "3giorni" ? 3 : 1;
+                const alle = giorno - prima * 86400000 + ORA_SERA * 3600 * 1000;
+                const chiave = "sca" + prima + "|" + a.data + "|" + a.titolo;
+                if (adesso >= alle && adesso < alle + finestraSera && !giaInviati.has(chiave)) {
+                    risultato.push({ chiave, titolo: prima === 1 ? "💳 Domani scade" : "💳 Tra 3 giorni scade", corpo: a.titolo + (a.importo ? " · " + euro(a.importo) : ""), tag: chiave });
+                }
+            });
             return;
         }
         if (a.tipo === "evento") return;   // gli eventi di più giorni arrivano nel riepilogo del mattino
-        const av = (a.avviso === undefined || a.avviso === null || a.avviso === "") ? "60" : String(a.avviso);
-        if (av === "no") return;
+        const tutti = (a.avviso === undefined || a.avviso === null || a.avviso === "") ? "60" : String(a.avviso);
+        tutti.split(",").forEach((av, _, l) => avvisoImpegno(a, av, giorno, finestraSera, l));
+    });
+    function avvisoImpegno(a, av, giorno, finestraSera, scelti) {
+        if (av === "no" || !av) return;
         if (av === "giorno") {
             const alle = giorno - 86400000 + ORA_SERA * 3600 * 1000;
             const chiave = "appg|" + a.data + "|" + (a.ora || "") + "|" + a.titolo;
@@ -92,12 +97,14 @@ export function calcolaNotifiche({ promemoria = [], appuntamenti = [], compleann
         const mancano = (quando(a.data, a.ora) - adesso) / 60000;   // minuti all'appuntamento
         // (29/11) i giri di GitHub possono arrivare in ritardo: l'avviso parte anche se si è già dentro l'ora,
         // e fino a 15 minuti dopo l'inizio («Adesso»), invece di perdersi
-        const dentro = mancano <= minuti && mancano > -15;
+        // se il giro arriva tardi e c'è anche un avviso più vicino già dentro, parte solo quello
+        const piuVicino = (scelti || []).map(Number).some((m) => !isNaN(m) && m < minuti && mancano <= m);
+        const dentro = mancano <= minuti && mancano > -15 && !piuVicino;
         if (dentro) {
             const tra = mancano <= 0 ? "Adesso" : mancano >= 55 ? "Tra 1 ora" : "Tra " + Math.max(1, Math.round(mancano)) + " minuti";
             risultato.push({ chiave, titolo: "📅 " + tra, corpo: a.ora + " · " + a.titolo + (a.luogo ? "\n📍 " + a.luogo : ""), tag: chiave });
         }
-    });
+    }
 
     // 3) Mattina: riepilogo degli appuntamenti di oggi (anche quelli senza ora)
     if (nelMattino) {
