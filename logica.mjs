@@ -16,7 +16,7 @@ export function chiavePromemoria(p) {
     return p.data + "|" + (p.ora || "") + "|" + p.testo;
 }
 
-export function calcolaNotifiche({ promemoria = [], appuntamenti = [], compleanni = [], messaggi = [], pensierini = [], faccendeNuove = [], faccendeFatte = [], faccende = [], faccendeTutte = [], spese = [], budget = 0, rinnovi = [], lettere = [], speseFisse = [], buoniNuovi = [], buoniUsati = [], raccolta = {}, spesa = [], lavagna = [], alberello = [], adesso, giaInviati, tipi = {} }) {
+export function calcolaNotifiche({ promemoria = [], appuntamenti = [], compleanni = [], messaggi = [], pensierini = [], faccendeNuove = [], faccendeFatte = [], faccende = [], faccendeTutte = [], spese = [], budget = 0, rinnovi = [], lettere = [], speseFisse = [], buoniNuovi = [], buoniUsati = [], raccolta = {}, spesa = [], lavagna = [], alberello = [], dado = [], adesso, giaInviati, tipi = {} }) {
     const risultato = [];
     const acceso = (nome) => !tipi || tipi[nome] !== false;   // se non scelto, la notifica è accesa
     const d = new Date(adesso);
@@ -192,6 +192,13 @@ export function calcolaNotifiche({ promemoria = [], appuntamenti = [], compleann
         const chiave = "lav|" + d.id;
         if (giaInviati.has(chiave)) return;
         risultato.push({ chiave, titolo: "🖍️ " + (d.da ? d.da + " ti ha lasciato un disegno" : "Un disegno per te"), corpo: "Aprilo sulla lavagnetta in Noi", tag: chiave });
+    });
+    // 6h) (9/12) Dado delle coccole: una coccola regalata dall'altra persona
+    dado.forEach((d) => {
+        if (!acceso("pensierini") || !d || !d.id) return;
+        const chiave = "dado|" + d.id;
+        if (giaInviati.has(chiave)) return;
+        risultato.push({ chiave, titolo: "🎲 " + (d.da ? d.da + " ti regala una coccola" : "Una coccola per te"), corpo: (d.e ? d.e + " " : "") + (d.t || ""), tag: chiave });
     });
     // 6g) (5/12) Alberello di Natale: una pallina appesa dall'altra persona (il contenuto resta segreto)
     alberello.forEach((p) => {
@@ -434,6 +441,8 @@ export function extraNotifica(n, adesso) {
         azioni = [{ t: "📊 Apri il riepilogo", u: "" }];
     } else if (/^lav\|/.test(tag)) {
         azioni = [{ t: "🖍️ Guarda", u: "?vai=lavagna" }]; apri = "?vai=lavagna";
+    } else if (/^dado\|/.test(tag)) {
+        azioni = [{ t: "🎲 Guarda", u: "?vai=dado" }]; apri = "?vai=dado";
     } else if (/^alb\|/.test(tag)) {
         azioni = [{ t: "🎄 Guarda", u: "?vai=alberello" }]; apri = "?vai=alberello";
     } else if (/^racc\|/.test(tag)) {
