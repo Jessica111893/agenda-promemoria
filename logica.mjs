@@ -16,7 +16,7 @@ export function chiavePromemoria(p) {
     return p.data + "|" + (p.ora || "") + "|" + p.testo;
 }
 
-export function calcolaNotifiche({ promemoria = [], appuntamenti = [], compleanni = [], messaggi = [], pensierini = [], faccendeNuove = [], faccendeFatte = [], faccende = [], faccendeTutte = [], spese = [], budget = 0, rinnovi = [], lettere = [], speseFisse = [], buoniNuovi = [], buoniUsati = [], raccolta = {}, spesa = [], lavagna = [], alberello = [], dado = [], adesso, giaInviati, tipi = {} }) {
+export function calcolaNotifiche({ promemoria = [], appuntamenti = [], compleanni = [], messaggi = [], pensierini = [], faccendeNuove = [], faccendeFatte = [], faccende = [], faccendeTutte = [], spese = [], budget = 0, rinnovi = [], lettere = [], speseFisse = [], buoniNuovi = [], buoniUsati = [], raccolta = {}, spesa = [], lavagna = [], alberello = [], dado = [], cicloMio = {}, cicliAltri = [], adesso, giaInviati, tipi = {} }) {
     const risultato = [];
     const acceso = (nome) => !tipi || tipi[nome] !== false;   // se non scelto, la notifica è accesa
     const d = new Date(adesso);
@@ -192,6 +192,31 @@ export function calcolaNotifiche({ promemoria = [], appuntamenti = [], compleann
         const chiave = "lav|" + d.id;
         if (giaInviati.has(chiave)) return;
         risultato.push({ chiave, titolo: "🖍️ " + (d.da ? d.da + " ti ha lasciato un disegno" : "Un disegno per te"), corpo: "Aprilo sulla lavagnetta in Noi", tag: chiave });
+    });
+    // 6i) (9/12) 🌸 Il ciclo: a lei 2 giorni prima del previsto (dalle 9); all'altra persona «coccole extra» quando lo segna (senza date)
+    const cicloConti = (c) => {
+        const l = (Array.isArray(c && c.cicli) ? c.cicli : []).filter((z) => z && /^\d{4}-\d{2}-\d{2}$/.test(z.i)).map((z) => z.i).sort();
+        if (!l.length) return null;
+        const g = (a, b) => Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / 864e5);
+        const lung = []; for (let k = Math.max(1, l.length - 6); k < l.length; k++) { const n = g(l[k - 1], l[k]); if (n >= 18 && n <= 45) lung.push(n); }
+        const L = lung.length ? Math.round(lung.reduce((a, b) => a + b, 0) / lung.length) : 28;
+        const ult = l[l.length - 1], d = new Date(ult + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + L);
+        return { ult, prossimo: d.toISOString().slice(0, 10), g };
+    };
+    const oggiC = new Date(adesso).toISOString().slice(0, 10), oraC = new Date(adesso).getUTCHours();
+    const cm = cicloConti(cicloMio);
+    if (cm && !(cicloMio.opz && cicloMio.opz.notif === 0) && oraC >= 9 && cm.g(oggiC, cm.prossimo) === 2) {
+        const chiave = "ciclo2|" + cm.prossimo;
+        if (!giaInviati.has(chiave)) risultato.push({ chiave, titolo: "🌸 Tra 2 giorni potrebbe arrivare il ciclo", corpo: "Metti gli assorbenti in borsa 💕", tag: chiave });
+    }
+    (cicliAltri || []).forEach((x) => {
+        const c = x && x.ciclo, k = cicloConti(c);
+        if (!k || (c.opz && c.opz.avvisa === 0)) return;
+        const dist = k.g(k.ult, oggiC);
+        if (dist < 0 || dist > 1) return;   // solo se è iniziato oggi o ieri
+        const chiave = "cicloA|" + x.uid + "|" + k.ult;
+        if (giaInviati.has(chiave)) return;
+        risultato.push({ chiave, titolo: "💕 Coccole extra", corpo: (x.nome ? "Per " + x.nome + " sono" : "Sono") + " giorni da coccole in più: una tisana calda, la borsa dell'acqua e tanta pazienza 🫖", tag: chiave });
     });
     // 6h) (9/12) Dado delle coccole: una coccola regalata dall'altra persona
     dado.forEach((d) => {
@@ -441,6 +466,10 @@ export function extraNotifica(n, adesso) {
         azioni = [{ t: "📊 Apri il riepilogo", u: "" }];
     } else if (/^lav\|/.test(tag)) {
         azioni = [{ t: "🖍️ Guarda", u: "?vai=lavagna" }]; apri = "?vai=lavagna";
+    } else if (/^ciclo2\|/.test(tag)) {
+        azioni = [{ t: "🌸 Apri", u: "?vai=ciclo" }]; apri = "?vai=ciclo";
+    } else if (/^cicloA\|/.test(tag)) {
+        azioni = [{ t: "🎲 Regala una coccola", u: "?vai=dado" }]; apri = "?vai=dado";
     } else if (/^dado\|/.test(tag)) {
         azioni = [{ t: "🎲 Guarda", u: "?vai=dado" }]; apri = "?vai=dado";
     } else if (/^alb\|/.test(tag)) {
