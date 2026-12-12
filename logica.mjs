@@ -16,7 +16,7 @@ export function chiavePromemoria(p) {
     return p.data + "|" + (p.ora || "") + "|" + p.testo;
 }
 
-export function calcolaNotifiche({ promemoria = [], appuntamenti = [], compleanni = [], messaggi = [], pensierini = [], faccendeNuove = [], faccendeFatte = [], faccende = [], faccendeTutte = [], spese = [], budget = 0, rinnovi = [], lettere = [], speseFisse = [], buoniNuovi = [], buoniUsati = [], raccolta = {}, spesa = [], lavagna = [], alberello = [], dado = [], cicloMio = {}, cicliAltri = [], adesso, giaInviati, tipi = {} }) {
+export function calcolaNotifiche({ promemoria = [], appuntamenti = [], compleanni = [], messaggi = [], pensierini = [], faccendeNuove = [], faccendeFatte = [], faccende = [], faccendeTutte = [], spese = [], budget = 0, rinnovi = [], lettere = [], speseFisse = [], buoniNuovi = [], buoniUsati = [], raccolta = {}, spesa = [], lavagna = [], alberello = [], dado = [], chiamate = [], cicloMio = {}, cicliAltri = [], adesso, giaInviati, tipi = {} }) {
     const risultato = [];
     const acceso = (nome) => !tipi || tipi[nome] !== false;   // se non scelto, la notifica è accesa
     const d = new Date(adesso);
@@ -224,6 +224,13 @@ export function calcolaNotifiche({ promemoria = [], appuntamenti = [], compleann
         const chiave = "dado|" + d.id;
         if (giaInviati.has(chiave)) return;
         risultato.push({ chiave, titolo: "🎲 " + (d.da ? d.da + " ti regala una coccola" : "Una coccola per te"), corpo: (d.e ? d.e + " " : "") + (d.t || ""), tag: chiave });
+    });
+    // 6j) (12/12) 🔔 Ehi! (la campanellina dell'app): «È pronto!», «Stendi tu?»… dall'altra persona (si spengono con l'interruttore «chiamate»)
+    chiamate.forEach((d) => {
+        if (!acceso("chiamate") || !d || !d.id || !d.t) return;
+        const chiave = "chi|" + d.id;
+        if (giaInviati.has(chiave)) return;
+        risultato.push({ chiave, titolo: (d.e || "🔔") + " " + d.t, corpo: d.da ? "🔔 Ehi! da " + d.da : "🔔 Ehi!", tag: chiave });
     });
     // 6g) (5/12) Alberello di Natale: una pallina appesa dall'altra persona (il contenuto resta segreto)
     alberello.forEach((p) => {
@@ -470,6 +477,8 @@ export function extraNotifica(n, adesso) {
         azioni = [{ t: "🌸 Apri", u: "?vai=ciclo" }]; apri = "?vai=ciclo";
     } else if (/^cicloA\|/.test(tag)) {
         azioni = [{ t: "🎲 Regala una coccola", u: "?vai=dado" }]; apri = "?vai=dado";
+    } else if (/^chi\|/.test(tag)) {
+        azioni = [{ t: "👍 Arrivo", u: "?vai=riepilogo" }]; apri = "?vai=riepilogo";
     } else if (/^dado\|/.test(tag)) {
         azioni = [{ t: "🎲 Guarda", u: "?vai=dado" }]; apri = "?vai=dado";
     } else if (/^alb\|/.test(tag)) {

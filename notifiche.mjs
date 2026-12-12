@@ -93,6 +93,8 @@ async function leggiDati(uid) {
     const pensierini = leggi("biglietti").filter((b) => b && b.testo && b.daUid && b.daUid !== uid && ora - Number(b.quando || 0) < 6 * 3600 * 1000);
     const lavagna = leggi("lavagna").filter((d) => d && d.id && d.daUid && d.daUid !== uid && ora - Number(d.quando || 0) < 6 * 3600 * 1000 && !(d.visto && d.visto[uid])).map((d) => ({ id: d.id, da: d.da, quando: d.quando }));   // (3/12) senza l'immagine
     const dado = leggi("dado").filter((d) => d && d.id && d.daUid && d.daUid !== uid && !d.fatta && ora - Number(d.quando || 0) < 6 * 3600 * 1000 && !(d.visto && d.visto[uid])).map((d) => ({ id: d.id, da: d.da, e: d.e, t: d.t }));   // (9/12) dado delle coccole
+    // (12/12) 🔔 chiamate di casa dell'altra persona («È pronto!»): valgono mezz'ora, se non le ha già viste nell'app
+    const chiamate = leggi("chiamate").filter((d) => d && d.id && d.daUid && d.daUid !== uid && ora - Number(d.quando || 0) < 30 * 60 * 1000 && !(d.visto && d.visto[uid])).map((d) => ({ id: d.id, da: d.da, e: d.e, t: d.t }));
     // (9/12) 🌸 il ciclo: il mio (dal mio spazio personale) e, per l'avviso «coccole extra», quello dell'altra persona.
     // Sta solo negli spazi personali: all'altra persona arriva un messaggio senza date.
     const leggiCiclo = async (u) => { try { const p = await db.doc("utenti/" + u + "/dati/principale").get(); const v = JSON.parse((p.exists && p.data().ciclo) || "{}"); return v && typeof v === "object" ? v : {}; } catch (e) { return {}; } };
@@ -130,7 +132,7 @@ async function leggiDati(uid) {
     // budget del mese (è un numero, non una lista) e spese: per l'avviso del budget e il riepilogo della domenica
     let budget = 0;
     try { budget = Number(JSON.parse(dati.exists ? dati.data().budget || "0" : "0")) || 0; } catch (e) { budget = 0; }
-    return { promemoria: leggi("promemoria").filter((p) => !diAltri(p)), appuntamenti, compleanni: leggi("compleanni"), messaggi, pensierini, faccendeNuove, faccendeFatte, faccende: faccendeRicorda, faccendeTutte: faccende, spese: leggi("spese"), budget, rinnovi, lettere, speseFisse: leggi("speseFisse"), buoniNuovi, buoniUsati, raccolta, spesa: leggi("spesa"), lavagna, alberello, dado, cicloMio, cicliAltri, tipi, prova, diario, telefoniPrima };
+    return { promemoria: leggi("promemoria").filter((p) => !diAltri(p)), appuntamenti, compleanni: leggi("compleanni"), messaggi, pensierini, faccendeNuove, faccendeFatte, faccende: faccendeRicorda, faccendeTutte: faccende, spese: leggi("spese"), budget, rinnovi, lettere, speseFisse: leggi("speseFisse"), buoniNuovi, buoniUsati, raccolta, spesa: leggi("spesa"), lavagna, alberello, dado, chiamate, cicloMio, cicliAltri, tipi, prova, diario, telefoniPrima };
 }
 
 const adesso = oraItalia();
