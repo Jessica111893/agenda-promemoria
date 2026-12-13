@@ -16,7 +16,7 @@ export function chiavePromemoria(p) {
     return p.data + "|" + (p.ora || "") + "|" + p.testo;
 }
 
-export function calcolaNotifiche({ promemoria = [], appuntamenti = [], compleanni = [], messaggi = [], pensierini = [], faccendeNuove = [], faccendeFatte = [], faccende = [], faccendeTutte = [], spese = [], budget = 0, rinnovi = [], lettere = [], speseFisse = [], buoniNuovi = [], buoniUsati = [], raccolta = {}, spesa = [], lavagna = [], alberello = [], dado = [], chiamate = [], cicloMio = {}, cicliAltri = [], adesso, giaInviati, tipi = {} }) {
+export function calcolaNotifiche({ promemoria = [], appuntamenti = [], compleanni = [], messaggi = [], pensierini = [], faccendeNuove = [], faccendeFatte = [], faccende = [], faccendeTutte = [], spese = [], budget = 0, rinnovi = [], lettere = [], speseFisse = [], buoniNuovi = [], buoniUsati = [], raccolta = {}, spesa = [], lavagna = [], alberello = [], dado = [], chiamate = [], postit = [], cicloMio = {}, cicliAltri = [], adesso, giaInviati, tipi = {} }) {
     const risultato = [];
     const acceso = (nome) => !tipi || tipi[nome] !== false;   // se non scelto, la notifica è accesa
     const d = new Date(adesso);
@@ -231,6 +231,15 @@ export function calcolaNotifiche({ promemoria = [], appuntamenti = [], compleann
         const chiave = "chi|" + d.id;
         if (giaInviati.has(chiave)) return;
         risultato.push({ chiave, titolo: (d.e || "🔔") + " " + d.t, corpo: d.da ? "🔔 Ehi! da " + d.da : "🔔 Ehi!", tag: chiave });
+    });
+    // 6k) (13/12) 📌 Bacheca di Casa: un post-it attaccato dall'altra persona (interruttore «postit»)
+    postit.forEach((d) => {
+        if (!acceso("postit") || !d || !d.id || !d.testo) return;
+        const chiave = "pit|" + d.id;
+        if (giaInviati.has(chiave)) return;
+        const n = d.entro ? Math.round((Date.parse(d.entro + "T12:00:00Z") - Date.parse(oggi + "T12:00:00Z")) / 864e5) : null;
+        const quando = n === null ? "" : n <= 0 ? " · entro oggi" : n === 1 ? " · entro domani" : " · entro il " + Number(d.entro.slice(8)) + "/" + Number(d.entro.slice(5, 7));
+        risultato.push({ chiave, titolo: "📌 " + (d.da ? d.da + " ha attaccato un post-it" : "Un post-it nella bacheca"), corpo: d.testo + quando, tag: chiave });
     });
     // 6g) (5/12) Alberello di Natale: una pallina appesa dall'altra persona (il contenuto resta segreto)
     alberello.forEach((p) => {
@@ -479,6 +488,8 @@ export function extraNotifica(n, adesso) {
         azioni = [{ t: "🎲 Regala una coccola", u: "?vai=dado" }]; apri = "?vai=dado";
     } else if (/^chi\|/.test(tag)) {
         azioni = [{ t: "👍 Arrivo", u: "?vai=riepilogo" }]; apri = "?vai=riepilogo";
+    } else if (/^pit\|/.test(tag)) {
+        azioni = [{ t: "📌 Guarda", u: "?vai=riepilogo" }]; apri = "?vai=riepilogo";
     } else if (/^dado\|/.test(tag)) {
         azioni = [{ t: "🎲 Guarda", u: "?vai=dado" }]; apri = "?vai=dado";
     } else if (/^alb\|/.test(tag)) {
