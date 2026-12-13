@@ -16,7 +16,7 @@ export function chiavePromemoria(p) {
     return p.data + "|" + (p.ora || "") + "|" + p.testo;
 }
 
-export function calcolaNotifiche({ promemoria = [], appuntamenti = [], compleanni = [], messaggi = [], pensierini = [], faccendeNuove = [], faccendeFatte = [], faccende = [], faccendeTutte = [], spese = [], budget = 0, rinnovi = [], lettere = [], speseFisse = [], buoniNuovi = [], buoniUsati = [], raccolta = {}, spesa = [], lavagna = [], alberello = [], dado = [], chiamate = [], postit = [], cicloMio = {}, cicliAltri = [], adesso, giaInviati, tipi = {} }) {
+export function calcolaNotifiche({ promemoria = [], appuntamenti = [], compleanni = [], messaggi = [], pensierini = [], faccendeNuove = [], faccendeFatte = [], faccende = [], faccendeTutte = [], spese = [], budget = 0, rinnovi = [], lettere = [], speseFisse = [], buoniNuovi = [], buoniUsati = [], raccolta = {}, spesa = [], lavagna = [], alberello = [], dado = [], chiamate = [], postit = [], calMio = [], cicloMio = {}, cicliAltri = [], adesso, giaInviati, tipi = {} }) {
     const risultato = [];
     const acceso = (nome) => !tipi || tipi[nome] !== false;   // se non scelto, la notifica è accesa
     const d = new Date(adesso);
@@ -78,6 +78,12 @@ export function calcolaNotifiche({ promemoria = [], appuntamenti = [], compleann
         if (a.tipo === "evento") return;   // gli eventi di più giorni arrivano nel riepilogo del mattino
         const tutti = (a.avviso === undefined || a.avviso === null || a.avviso === "") ? "60" : String(a.avviso);
         tutti.split(",").forEach((av, _, l) => avvisoImpegno(a, av, giorno, finestraSera, l));
+    });
+    // (13/12) 📔 impegni del calendario segreto: stesse regole, solo l'avviso scelto (niente riepilogo del mattino), col lucchetto
+    calMio.forEach((a) => {
+        if (!acceso("appuntamenti") || !a || !a.data || !a.titolo || !a.avviso || a.avviso === "no") return;
+        const scelti = String(a.avviso).split(",").filter(Boolean);   // anche più di uno, come negli impegni di coppia
+        scelti.forEach((av) => avvisoImpegno(Object.assign({}, a, { titolo: "🔒 " + a.titolo }), av, Date.parse(a.data + "T00:00:00Z"), FINESTRA_MATTINA_ORE * 3600 * 1000, scelti));
     });
     function avvisoImpegno(a, av, giorno, finestraSera, scelti) {
         if (av === "no" || !av) return;

@@ -101,6 +101,9 @@ async function leggiDati(uid) {
     // Sta solo negli spazi personali: all'altra persona arriva un messaggio senza date.
     const leggiCiclo = async (u) => { try { const p = await db.doc("utenti/" + u + "/dati/principale").get(); const v = JSON.parse((p.exists && p.data().ciclo) || "{}"); return v && typeof v === "object" ? v : {}; } catch (e) { return {}; } };
     const cicloMio = await leggiCiclo(uid);
+    // (13/12) 📔 il mio calendario segreto: solo dal mio spazio personale (l'altra persona non lo vede né ne riceve avvisi)
+    let calMio = [];
+    try { const p = await db.doc("utenti/" + uid + "/dati/principale").get(); const v = JSON.parse((p.exists && p.data().calMio) || "[]"); if (Array.isArray(v)) calMio = v.filter((a) => a && a.data && a.titolo); } catch (e) { calMio = []; }
     const cicliAltri = [];
     if (spazio) {
         let pr = {}; try { pr = JSON.parse(dati.exists ? dati.data().profili || "{}" : "{}") || {}; } catch (e) { pr = {}; }
@@ -134,7 +137,7 @@ async function leggiDati(uid) {
     // budget del mese (è un numero, non una lista) e spese: per l'avviso del budget e il riepilogo della domenica
     let budget = 0;
     try { budget = Number(JSON.parse(dati.exists ? dati.data().budget || "0" : "0")) || 0; } catch (e) { budget = 0; }
-    return { promemoria: leggi("promemoria").filter((p) => !diAltri(p)), appuntamenti, compleanni: leggi("compleanni"), messaggi, pensierini, faccendeNuove, faccendeFatte, faccende: faccendeRicorda, faccendeTutte: faccende, spese: leggi("spese"), budget, rinnovi, lettere, speseFisse: leggi("speseFisse"), buoniNuovi, buoniUsati, raccolta, spesa: leggi("spesa"), lavagna, alberello, dado, chiamate, postit, cicloMio, cicliAltri, tipi, prova, diario, telefoniPrima };
+    return { promemoria: leggi("promemoria").filter((p) => !diAltri(p)), appuntamenti, compleanni: leggi("compleanni"), messaggi, pensierini, faccendeNuove, faccendeFatte, faccende: faccendeRicorda, faccendeTutte: faccende, spese: leggi("spese"), budget, rinnovi, lettere, speseFisse: leggi("speseFisse"), buoniNuovi, buoniUsati, raccolta, spesa: leggi("spesa"), lavagna, alberello, dado, chiamate, postit, calMio, cicloMio, cicliAltri, tipi, prova, diario, telefoniPrima };
 }
 
 const adesso = oraItalia();
